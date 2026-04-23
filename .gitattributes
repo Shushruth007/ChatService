@@ -1,0 +1,2 @@
+results.csv filter=lfs diff=lfs merge=lfs -text
+tests/progressive-load/results_endurance_2s1c.csv filter=lfs diff=lfs merge=lfs -text

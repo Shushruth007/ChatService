@@ -1,0 +1,198 @@
+Consumer Config Tuning — Wed Apr 22 14:25:09 PDT 2026
+LOAD_TEST_SESSIONS=30000  RDS=cs6650-postgres-v3
+════════════════════════════════════════════════════════════════════
+
+── b100_f100  batch=100  flush=100ms ──
+      wall-clock : 50188 ms (50.2 s)
+      throughput : 4491.4 msg/s
+      retries    : 0
+      p50        : 25 ms
+      p95        : 32 ms
+      p99        : 38 ms
+    drain time  :   Waiting for SQS consumer queue to drain...
+    queue depth: 226034  (1s elapsed)
+    queue depth: 225754  (6s elapsed)
+    queue depth: 225294  (12s elapsed)
+    queue depth: 224934  (17s elapsed)
+    queue depth: 224734  (23s elapsed)
+    queue depth: 224294  (28s elapsed)
+    queue depth: 223416  (34s elapsed)
+    queue depth: 218256  (39s elapsed)
+    queue depth: 216262  (45s elapsed)
+    queue depth: 210439  (50s elapsed)
+    queue depth: 193169  (56s elapsed)
+    queue depth: 177249  (62s elapsed)
+    queue depth: 166061  (67s elapsed)
+    queue depth: 158631  (73s elapsed)
+    queue depth: 149089  (78s elapsed)
+    queue depth: 141711  (84s elapsed)
+    queue depth: 135198  (89s elapsed)
+    queue depth: 118174  (95s elapsed)
+    queue depth: 106154  (100s elapsed)
+    queue depth: 85754  (106s elapsed)
+    queue depth: 69622  (112s elapsed)
+    queue depth: 55613  (117s elapsed)
+    queue depth: 45533  (123s elapsed)
+    queue depth: 33993  (128s elapsed)
+    queue depth: 25386  (133s elapsed)
+    queue depth: 20894  (139s elapsed)
+    queue depth: 18734  (144s elapsed)
+    queue depth: 14724  (150s elapsed)
+    queue depth: 11464  (156s elapsed)
+    queue depth: 8094  (161s elapsed)
+    queue depth: 5214  (166s elapsed)
+    queue depth: 1664  (172s elapsed)
+  Drained in 178s
+178s
+    db rows/sec : 880.1
+    rds write iops (CW): 43.065247797274324
+
+── b500_f100  batch=500  flush=100ms ──
+      wall-clock : 53404 ms (53.4 s)
+      throughput : 4215.5 msg/s
+      retries    : 0
+      p50        : 26 ms
+      p95        : 35 ms
+      p99        : 56 ms
+    drain time  :   Waiting for SQS consumer queue to drain...
+    queue depth: 196590  (1s elapsed)
+    queue depth: 194030  (6s elapsed)
+    queue depth: 191840  (12s elapsed)
+    queue depth: 189430  (17s elapsed)
+    queue depth: 187270  (23s elapsed)
+    queue depth: 185360  (29s elapsed)
+    queue depth: 182830  (34s elapsed)
+    queue depth: 180800  (40s elapsed)
+    queue depth: 177297  (45s elapsed)
+    queue depth: 173575  (50s elapsed)
+    queue depth: 171355  (56s elapsed)
+    queue depth: 153664  (61s elapsed)
+    queue depth: 138814  (67s elapsed)
+    queue depth: 124634  (73s elapsed)
+    queue depth: 109414  (78s elapsed)
+    queue depth: 94914  (83s elapsed)
+    queue depth: 80394  (89s elapsed)
+    queue depth: 67899  (94s elapsed)
+    queue depth: 58592  (100s elapsed)
+    queue depth: 52724  (105s elapsed)
+    queue depth: 47274  (111s elapsed)
+    queue depth: 40834  (116s elapsed)
+    queue depth: 36404  (122s elapsed)
+    queue depth: 28694  (127s elapsed)
+    queue depth: 22784  (133s elapsed)
+    queue depth: 18183  (138s elapsed)
+    queue depth: 15693  (144s elapsed)
+    queue depth: 13283  (149s elapsed)
+    queue depth: 10113  (155s elapsed)
+    queue depth: 6823  (160s elapsed)
+    queue depth: 4193  (166s elapsed)
+    queue depth: 843  (171s elapsed)
+  Drained in 177s
+177s
+    db rows/sec : 783.1
+    rds write iops (CW): 66.20372294476573
+
+── b1000_f100  batch=1000  flush=100ms ──
+      wall-clock : 50683 ms (50.7 s)
+      throughput : 4441.3 msg/s
+      retries    : 0
+      p50        : 26 ms
+      p95        : 32 ms
+      p99        : 41 ms
+    drain time  :   Waiting for SQS consumer queue to drain...
+    queue depth: 152188  (1s elapsed)
+    queue depth: 147338  (6s elapsed)
+    queue depth: 142047  (12s elapsed)
+    queue depth: 139851  (18s elapsed)
+    queue depth: 138691  (23s elapsed)
+    queue depth: 136711  (29s elapsed)
+    queue depth: 125121  (34s elapsed)
+    queue depth: 112501  (40s elapsed)
+    queue depth: 99221  (45s elapsed)
+    queue depth: 90952  (50s elapsed)
+    queue depth: 75142  (56s elapsed)
+    queue depth: 63552  (61s elapsed)
+    queue depth: 53102  (67s elapsed)
+    queue depth: 45882  (72s elapsed)
+    queue depth: 41734  (78s elapsed)
+    queue depth: 39064  (84s elapsed)
+    queue depth: 36864  (89s elapsed)
+    queue depth: 32684  (95s elapsed)
+    queue depth: 30094  (100s elapsed)
+    queue depth: 25424  (106s elapsed)
+    queue depth: 21344  (111s elapsed)
+    queue depth: 17964  (117s elapsed)
+    queue depth: 12574  (122s elapsed)
+    queue depth: 8294  (128s elapsed)
+    queue depth: 3736  (133s elapsed)
+    queue depth: 101  (139s elapsed)
+  Drained in 144s
+144s
+    db rows/sec : 597.7
+    rds write iops (CW): 71.74184075003593
+
+── b500_f500  batch=500  flush=500ms ──
+      wall-clock : 50452 ms (50.5 s)
+      throughput : 4471.7 msg/s
+      retries    : 0
+      p50        : 25 ms
+      p95        : 32 ms
+      p99        : 38 ms
+    drain time  :   Waiting for SQS consumer queue to drain...
+    queue depth: 85368  (1s elapsed)
+    queue depth: 71148  (6s elapsed)
+    queue depth: 57374  (12s elapsed)
+    queue depth: 50121  (17s elapsed)
+    queue depth: 43391  (23s elapsed)
+    queue depth: 38807  (28s elapsed)
+    queue depth: 35667  (34s elapsed)
+    queue depth: 28805  (39s elapsed)
+    queue depth: 22805  (45s elapsed)
+    queue depth: 16215  (50s elapsed)
+    queue depth: 10265  (56s elapsed)
+    queue depth: 7259  (61s elapsed)
+    queue depth: 5549  (67s elapsed)
+    queue depth: 4809  (72s elapsed)
+    queue depth: 3669  (78s elapsed)
+    queue depth: 2489  (83s elapsed)
+    queue depth: 769  (89s elapsed)
+  Drained in 94s
+94s
+    db rows/sec : 950.0
+    rds write iops (CW): 110.30043719490791
+
+── b1000_f500  batch=1000  flush=500ms ──
+      wall-clock : 52504 ms (52.5 s)
+      throughput : 4281.1 msg/s
+      retries    : 0
+      p50        : 26 ms
+      p95        : 34 ms
+      p99        : 58 ms
+    drain time  :   Waiting for SQS consumer queue to drain...
+    queue depth: 162966  (0s elapsed)
+    queue depth: 158796  (7s elapsed)
+    queue depth: 155938  (13s elapsed)
+    queue depth: 153658  (18s elapsed)
+    queue depth: 152033  (24s elapsed)
+    queue depth: 150384  (29s elapsed)
+    queue depth: 148894  (35s elapsed)
+    queue depth: 148144  (40s elapsed)
+    queue depth: 144754  (46s elapsed)
+    queue depth: 128804  (51s elapsed)
+    queue depth: 114634  (57s elapsed)
+    queue depth: 96145  (62s elapsed)
+    queue depth: 81404  (68s elapsed)
+    queue depth: 70064  (73s elapsed)
+    queue depth: 51834  (79s elapsed)
+    queue depth: 36820  (85s elapsed)
+    queue depth: 29314  (90s elapsed)
+    queue depth: 24704  (96s elapsed)
+    queue depth: 17344  (103s elapsed)
+    queue depth: 11629  (108s elapsed)
+    queue depth: 7919  (114s elapsed)
+    queue depth: 4839  (119s elapsed)
+    queue depth: 2349  (125s elapsed)
+  Drained in 130s
+130s
+    db rows/sec : 1800.0
+    rds write iops (CW): 105.17017114543592

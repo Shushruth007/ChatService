@@ -1,0 +1,43 @@
+Worker Config Tuning — Wed Apr 22 13:26:50 PDT 2026
+LOAD_TEST_SESSIONS=15000  ALB=cs6650-chat-alb-v3-1852990516.us-west-2.elb.amazonaws.com
+════════════════════════════════════════════════════════════
+
+── pub5_lst5  publisher=5  listener=5 ──
+    wall-clock : 24458 ms (24.5 s)
+    throughput : 4614.8 msg/s
+    retries    : 0
+    p50        : 25 ms
+    p95        : 31 ms
+    p99        : 35 ms
+
+── pub10_lst10  publisher=10  listener=10 ──
+    wall-clock : 26161 ms (26.2 s)
+    throughput : 4280.3 msg/s
+    retries    : 0
+    p50        : 27 ms
+    p95        : 35 ms
+    p99        : 41 ms
+
+── pub20_lst10  publisher=20  listener=10 ──
+    wall-clock : 27160 ms (27.2 s)
+    throughput : 4142.1 msg/s
+    retries    : 0
+    p50        : 27 ms
+    p95        : 36 ms
+    p99        : 65 ms
+
+── pub10_lst20  publisher=10  listener=20 ──
+    wall-clock : 25523 ms (25.5 s)
+    throughput : 4434.2 msg/s
+    retries    : 0
+    p50        : 26 ms
+    p95        : 32 ms
+    p99        : 51 ms
+
+── pub20_lst20  publisher=20  listener=20 ──
+    wall-clock : 27705 ms (27.7 s)
+    throughput : 4054.0 msg/s
+    retries    : 0
+    p50        : 27 ms
+    p95        : 42 ms
+    p99        : 77 ms

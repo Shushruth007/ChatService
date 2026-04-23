@@ -1,0 +1,287 @@
+
+== DIAGRAM 1: ChatClient-v3 ==
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff'}}}%%
+flowchart TD
+
+    subgraph PHASES["Test Phases - sequential"]
+        direction LR
+        P1["1. Setup\n20 listener JOINs\nSetupSink\nblocks until all echoed"]
+        P2["2. Warm-up\n1,000 UserSessions\nWarmupSink\nblocks until all acked"]
+        P3["3. Load Test\n67,000 UserSessions\nLoadTestSink\nresults.csv written after"]
+        P1 --> P2 --> P3
+    end
+
+    CL["ChatListener\n20 dedicated WS sessions\n1 per room - ListenerHandler\nnever returned to pool"]
+    UP["UserPool\n10,000 Users\nLinkedBlockingQueue"]
+    SP["SessionPool\n5 WS sessions per room x 20 rooms\n= 100 pre-connected sessions"]
+    GEN["UserSessionGenerator\nJOIN + 1-10 TEXTs + LEAVE\nunique chatId per message\npre-registers msgs into active Sink"]
+    USP["UserSessionPool\nbounded cap = 200\nbackpressure buffer"]
+    MESS["20 Messenger Threads\n1 per room\nJOIN then TEXT(s) then LEAVE\nblocks on awaitCompletion()\nreleases user + session after 50ms drain"]
+    RM["RetryManager per UserSession\nCountDownLatch(msgCount)\nretry delay = 5s  max 3 attempts\nmarks chatId SUCCESS or FAILED"]
+
+    UP -->|acquire| GEN
+    SP -->|acquire session for room| GEN
+    GEN -->|"put - blocks if full"| USP
+    USP -->|"take - blocks if empty"| MESS
+    MESS -->|setActiveRetryManager| RM
+    CL -->|"onAck(chatId) -> latch.countDown()"| RM
+    RM -->|awaitCompletion| MESS
+    MESS -->|release user| UP
+    MESS -->|release session| SP
+
+    classDef phase    fill:#e9d8fd,stroke:#8b5cf6,color:#3b1e7a
+    classDef pool     fill:#c3fae8,stroke:#22c55e,color:#145232
+    classDef gen      fill:#fff3bf,stroke:#f59e0b,color:#7c4a00
+    classDef usp      fill:#a5f3fc,stroke:#06b6d4,color:#164e63
+    classDef mess     fill:#d0bfff,stroke:#8b5cf6,color:#3b1e7a
+    classDef retry    fill:#ffd8a8,stroke:#f97316,color:#7c2d12
+    classDef listener fill:#a5d8ff,stroke:#4a9eed,color:#1a4f7a
+
+    class P1,P2,P3 phase
+    class UP,SP pool
+    class GEN gen
+    class USP usp
+    class MESS mess
+    class RM retry
+    class CL listener
+```
+
+
+== DIAGRAM 2: Chat Architecture ==
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff'}}}%%
+flowchart TD
+
+    CL["ChatClient-v3\n20 listener + 100 sender WS connections"]
+
+    subgraph AWS["AWS Infrastructure (us-west-2)"]
+        ALB["ALB: cs6650-chat-alb-v3\nHTTP :80 -> :8080\nlb_cookie stickiness 1hr\nidle_timeout=3600s\nhealth: /ChatServer-v3/health"]
+
+        subgraph SERVERS["Chat Servers (1-4 x EC2 t3.small  Tomcat 9  Java 21  Xmx1280m)"]
+            CS1["Server 1  SERVER_ID=server-1\nWebSocket /chat/{roomId}\nSnsPublisher: queue cap=500k  10 threads\nSqsListener: 10 threads  self-filter"]
+            LOC1["Server 1 Local Sessions\n20 drain threads  CopyOnWriteArraySet\ndirect broadcast ~1ms"]
+            CS2["Server 2  SERVER_ID=server-2\nWebSocket /chat/{roomId}\nSnsPublisher: queue cap=500k  10 threads\nSqsListener: 10 threads  self-filter"]
+            LOC2["Server 2 Local Sessions\n20 drain threads  CopyOnWriteArraySet\ndirect broadcast ~1ms"]
+        end
+
+        subgraph MSGR["Messaging"]
+            SNS["SNS FIFO: ChatMessageTopic-v3.fifo\nmessageGroupId = room-{roomId}\nmessageDeduplicationId = UUID\nfifo_throughput_scope = MessageGroup"]
+
+            subgraph BQ_PATH["Broadcast Path - 1 queue per server"]
+                BQ1["ChatBroadcastQueue-v3.fifo  server-1\nvisibility=30s  dedup_scope=messageGroup\nthroughput=perMessageGroupId"]
+                BQ2["ChatBroadcastQueue2-v3.fifo  server-2\nvisibility=30s  dedup_scope=messageGroup\nthroughput=perMessageGroupId"]
+            end
+
+            subgraph CQ_PATH["Persistence Path"]
+                CQ["ConsumerQueue-v3.fifo\nvisibility=120s  dedup_scope=messageGroup\nthroughput=perMessageGroupId"]
+            end
+        end
+
+        subgraph CONS["Consumer-v2  1-2 x EC2 t3.small  Java 21"]
+            SL["SqsListener  25 polling threads\nlongPoll waitTime=20s\nSemaphore MAX_IN_FLIGHT=100\nprocessorPool=100 threads\nunwrap SNS envelope\ndelete SQS only AFTER DB write"]
+            BW["BatchWriter\nflush every 100ms  batch=50 rows\nON CONFLICT DO NOTHING\nTEXT -> messages\nJOIN/LEAVE -> user_sessions"]
+            SL --> BW
+        end
+
+        RDS[("RDS PostgreSQL  SSL\nmessages: chat_id PK  room_id  user_id\nuser_sessions: UNIQUE(user_id  room_id  joined_at)\nindexes: room+ts  user+ts  ts")]
+    end
+
+    CL -->|"WS /ChatServer-v3/chat/{roomId}"| ALB
+    ALB --> CS1
+    ALB --> CS2
+
+    CS1 -->|"(1) direct"| LOC1
+    CS2 -->|"(1) direct"| LOC2
+    CS1 -->|"(2) async SNS publish"| SNS
+    CS2 -->|"(2) async SNS publish"| SNS
+
+    SNS -->|fan-out| BQ1
+    SNS -->|fan-out| BQ2
+    SNS -->|fan-out| CQ
+
+    BQ1 -.->|"if serverId=server-1 skip\nelse broadcast remote"| LOC1
+    BQ2 -.->|"if serverId=server-2 skip\nelse broadcast remote"| LOC2
+
+    CQ --> SL
+    BW --> RDS
+
+    classDef client   fill:#ffd8a8,stroke:#f59e0b,color:#7c4a00
+    classDef alb      fill:#a5d8ff,stroke:#4a9eed,color:#1a4f7a
+    classDef server   fill:#d0bfff,stroke:#8b5cf6,color:#3b1e7a
+    classDef local    fill:#e9d8fd,stroke:#8b5cf6,color:#3b1e7a
+    classDef sns      fill:#ffc9c9,stroke:#ef4444,color:#7f1d1d
+    classDef queue    fill:#c3fae8,stroke:#22c55e,color:#145232
+    classDef consumer fill:#b2f2bb,stroke:#22c55e,color:#145232
+    classDef db       fill:#a5f3fc,stroke:#06b6d4,color:#164e63
+
+    class CL client
+    class ALB alb
+    class CS1,CS2 server
+    class LOC1,LOC2 local
+    class SNS sns
+    class BQ1,BQ2,CQ queue
+    class SL,BW consumer
+    class RDS db
+```
+
+
+== DIAGRAM 3: Queue Topology ==
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff'}}}%%
+flowchart LR
+
+    subgraph SERVERS["Chat Servers (EC2 t3.small  Tomcat 9)"]
+        direction TB
+        CS1["Server 1\nChatRoomEndpoint\nonMessage()"]
+        CS2["Server 2\nChatRoomEndpoint\nonMessage()"]
+
+        PUB1["SnsPublisher\n10 threads\nqueue cap 500k\nUUID dedup"]
+        PUB2["SnsPublisher\n10 threads\nqueue cap 500k\nUUID dedup"]
+
+        LST1["SqsListener\n10 threads\nlong-poll 20s\nskip if serverId=server-1"]
+        LST2["SqsListener\n10 threads\nlong-poll 20s\nskip if serverId=server-2"]
+
+        BCAST1["broadcast()\n20 drain threads\nCopyOnWriteArraySet\n~1ms"]
+        BCAST2["broadcast()\n20 drain threads\nCopyOnWriteArraySet\n~1ms"]
+
+        CS1 --> PUB1
+        CS2 --> PUB2
+        LST1 --> BCAST1
+        LST2 --> BCAST2
+    end
+
+    subgraph MSGR["AWS Messaging (us-west-2)"]
+        direction TB
+        SNS["SNS FIFO\nChatMessageTopic-v3.fifo\nmessageGroupId = room-{roomId}\nmessageDeduplicationId = UUID\nfifo_throughput_scope = MessageGroup"]
+
+        BQ1["SQS FIFO\nChatBroadcastQueue-v3.fifo\nserver-1\nvisibility=30s\nthroughput=perMessageGroupId"]
+        BQ2["SQS FIFO\nChatBroadcastQueue2-v3.fifo\nserver-2\nvisibility=30s\nthroughput=perMessageGroupId"]
+        CQ["SQS FIFO\nConsumerQueue-v3.fifo\nshared\nvisibility=120s\nthroughput=perMessageGroupId"]
+
+        SNS -->|"fan-out"| BQ1
+        SNS -->|"fan-out"| BQ2
+        SNS -->|"fan-out"| CQ
+    end
+
+    subgraph CONS["Consumer-v2 (EC2 t3.small)"]
+        direction TB
+        SL["SqsListener\n25 polling threads\nlongPoll 20s\nSemaphore MAX_IN_FLIGHT=100\nprocessorPool 100 threads\nunwrap SNS envelope\ndelete AFTER DB write"]
+        BW["BatchWriter\n1 background thread\nflush every 500ms\n500 rows per executeBatch()\nON CONFLICT DO NOTHING"]
+        SL --> BW
+    end
+
+    RDS[("RDS PostgreSQL 16\ndb.t3.micro\nmessages table\nuser_sessions table")]
+
+    PUB1 -->|"async publish"| SNS
+    PUB2 -->|"async publish"| SNS
+
+    BQ1 -->|"poll"| LST1
+    BQ2 -->|"poll"| LST2
+    CQ  -->|"poll"| SL
+
+    BW --> RDS
+
+    classDef server   fill:#d0bfff,stroke:#8b5cf6,color:#3b1e7a
+    classDef pub      fill:#e9d8fd,stroke:#8b5cf6,color:#3b1e7a
+    classDef listener fill:#c3fae8,stroke:#22c55e,color:#145232
+    classDef bcast    fill:#b2f2bb,stroke:#22c55e,color:#145232
+    classDef sns      fill:#ffc9c9,stroke:#ef4444,color:#7f1d1d
+    classDef queue    fill:#a5d8ff,stroke:#4a9eed,color:#1a4f7a
+    classDef consumer fill:#fff3bf,stroke:#f59e0b,color:#7c4a00
+    classDef db       fill:#a5f3fc,stroke:#06b6d4,color:#164e63
+
+    class CS1,CS2 server
+    class PUB1,PUB2 pub
+    class LST1,LST2 listener
+    class BCAST1,BCAST2 bcast
+    class SNS sns
+    class BQ1,BQ2,CQ queue
+    class SL,BW consumer
+    class RDS db
+```
+
+
+== DIAGRAM 4: Deployment and Monitoring ==
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff'}}}%%
+flowchart TD
+
+    subgraph BUILD["Build and Deploy"]
+        SRC["Source Code\nChatServer-v3 + Consumer-v2\n+ ChatClient-v3"]
+        MVN["mvn package\n-> ChatServer-v3.war\n-> Consumer-v2.jar"]
+        DPLY["deploy.sh\naws s3 cp WAR + JAR"]
+        TF["Terraform\ncs6650assignment3/\nterraform apply"]
+        SRC --> MVN --> DPLY
+    end
+
+    subgraph AWS["AWS"]
+        S3[("S3: cs6650-war-files\nWAR + JAR artifacts")]
+
+        subgraph EC2_S["EC2 Chat Servers  1-4 x t3.small"]
+            BS["user_data boot script\n1. yum install java-21 + tomcat9\n2. aws s3 cp ChatServer-v3.war\n3. write /etc/environment\n   BROADCAST_QUEUE_URL  SNS_TOPIC_ARN\n   SERVER_ID  DB_URL  DB_USER  DB_PASS\n4. systemctl enable + start tomcat\nRestart=on-failure  RestartSec=10"]
+            HC["ALB health check\nGET /ChatServer-v3/health -> 200\nunhealthy -> removed from target group"]
+            MEP["MetricsEndpoint\nGET /ChatServer-v3/metrics\nMetricsRepository queries RDS\nroomMessages  userHistory\nmessagesPerMinute  mostActiveUsers\nactiveUsersInWindow  userRooms"]
+            SSE["StatsEndpoint\nGET /ChatServer-v3/server-stats\nStatsCollector singleton\nconnections  recv/s  bcast/s  errors"]
+            BS --> HC
+            BS --> MEP
+            BS --> SSE
+        end
+
+        subgraph EC2_C["EC2 Consumer  1-2 x t3.small"]
+            BC["user_data boot script\n1. yum install java-21\n2. aws s3 cp Consumer-v2.jar\n3. write /etc/environment\n   CONSUMER_QUEUE_URL\n   DB_URL  DB_USER  DB_PASS\n4. systemctl enable + start consumer\nRestart=on-failure  RestartSec=10"]
+        end
+
+        RDS_D[("RDS PostgreSQL\nTerraform-managed  random_password\nSSL via global-bundle.pem")]
+        CW["CloudWatch\nEC2: CPUUtilization  NetworkIn/Out\nRDS: CPU  Connections  WriteIOPS  FreeStorage\nALB: TargetResponseTime  RequestCount  5xx"]
+    end
+
+    subgraph MONITORING["Monitoring"]
+        MONC["monitor.py  CLI\npython3 monitor.py --watch N\nboto3 -> CloudWatch API\ncolor-coded CPU / SQS depth / IOPS / ALB RT\n▸ Server Stats: recv/s  bcast/s  conns  errs"]
+        MONS["monitor_server.py  Web Dashboard\nFlask :5050  Chart.js time-series\nboto3 poller every 15s  history=240pts (1hr)\nEC2 CPU  SQS depth  RDS IOPS  ALB RT\nServer Throughput (recv/s  bcast/s)\nServer Connections + Errors\npolls /ChatServer-v3/server-stats per instance"]
+        SA["StatAggregator  (ChatClient-v3)\np50 / p95 / p99 latency\nthroughput msg/s\n-> results.csv after load test"]
+        MC["MetricsClient  (ChatClient-v3)\nHTTP GET /metrics after load test\nserver-side DB analytics"]
+    end
+
+    DPLY --> S3
+    TF -->|terraform apply| BS
+    TF -->|terraform apply| BC
+    TF -->|terraform apply| RDS_D
+    TF -->|creates bucket| S3
+
+    S3 -->|aws s3 cp at boot| BS
+    S3 -->|aws s3 cp at boot| BC
+
+    MEP --> RDS_D
+
+    EC2_S -.->|emits metrics| CW
+    EC2_C -.->|emits metrics| CW
+    RDS_D -.->|emits metrics| CW
+
+    MONC -->|boto3 API| CW
+    MONC -->|HTTP GET per instance| SSE
+    MONS -->|boto3 API| CW
+    MONS -->|HTTP GET per instance| SSE
+    MC -->|HTTP GET| MEP
+
+    classDef build   fill:#ffd8a8,stroke:#f59e0b,color:#7c4a00
+    classDef s3      fill:#ffd8a8,stroke:#f97316,color:#7c2d12
+    classDef ec2     fill:#d0bfff,stroke:#8b5cf6,color:#3b1e7a
+    classDef rds     fill:#a5f3fc,stroke:#06b6d4,color:#164e63
+    classDef cw      fill:#ffc9c9,stroke:#ef4444,color:#7f1d1d
+    classDef monitor fill:#b2f2bb,stroke:#22c55e,color:#145232
+    classDef metrics fill:#c3fae8,stroke:#22c55e,color:#145232
+    class SSE metrics
+
+    class SRC,MVN,DPLY,TF build
+    class S3 s3
+    class BS,HC,BC ec2
+    class RDS_D rds
+    class CW cw
+    class MONC,MONS,SA,MC monitor
+    class MEP metrics
+```

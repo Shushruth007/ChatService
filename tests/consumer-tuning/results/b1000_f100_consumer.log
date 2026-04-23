@@ -1,0 +1,5 @@
+{"event":"consumer_stats","uptimeSecs":190,"consumedTotal":202365,"consumedPerSec":548.8,"dbRowsTotal":148399,"dbRowsPerSec":404.7,"sqsErrors":0,"dbErrors":0}
+{"event":"consumer_stats","uptimeSecs":200,"consumedTotal":210145,"consumedPerSec":778.0,"dbRowsTotal":154139,"dbRowsPerSec":574.0,"sqsErrors":0,"dbErrors":0}
+{"event":"consumer_stats","uptimeSecs":210,"consumedTotal":217555,"consumedPerSec":741.0,"dbRowsTotal":159491,"dbRowsPerSec":535.2,"sqsErrors":0,"dbErrors":0}
+{"event":"consumer_stats","uptimeSecs":220,"consumedTotal":225713,"consumedPerSec":815.8,"dbRowsTotal":165468,"dbRowsPerSec":597.7,"sqsErrors":0,"dbErrors":0}
+{"event":"consumer_stats","uptimeSecs":230,"consumedTotal":232721,"consumedPerSec":700.8,"dbRowsTotal":170681,"dbRowsPerSec":521.3,"sqsErrors":0,"dbErrors":0}
