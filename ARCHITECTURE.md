@@ -6,6 +6,8 @@ A horizontally scalable WebSocket chat system deployed on AWS. Clients connect t
 
 **Stack:** Java 21, Tomcat 9, javax.websocket, AWS ALB + SNS FIFO + SQS FIFO + RDS PostgreSQL, Terraform.
 
+**Repository:** https://github.com/Shushruth007/ChatService
+
 ---
 
 ## System Components
@@ -174,6 +176,20 @@ Tested `PUBLISHER_THREADS` × `LISTENER_THREADS` on `t3.small` (2 vCPUs). Fewer 
 | **5 / 5 (optimal)** | **4,615 msg/s** | **25ms** | **35ms** |
 | 10 / 10 (default) | 4,280 msg/s | 27ms | 41ms |
 | 20 / 20 | 4,054 msg/s | 27ms | 77ms |
+
+### Progressive load (15,000 – 1,734,000 sessions)
+
+Server config: `PUBLISHER_THREADS=5, LISTENER_THREADS=5`. Consumer config: `BATCH_SIZE=500, FLUSH_INTERVAL_MS=500`.
+
+| Sessions | ~Messages | Config | Throughput | Wall-clock | p50 | p95 | p99 | Delivery |
+|----------|-----------|--------|-----------|------------|-----|-----|-----|----------|
+| 15,000 | ~112k | 2S+1C | 4,615 msg/s | ~24s | 25ms | — | 35ms | 100% |
+| 30,000 | ~225k | 2S+1C | 4,472 msg/s | ~50s | 25ms | 32ms | 38ms | 100% |
+| 67,000 | ~503k | 2S+1C | 4,554 msg/s | 110.4s | 25ms | 32ms | 41ms | 99.85% |
+| 134,000 | ~1M | 3S+1C | 4,334 msg/s | 232.0s | 26ms | 34ms | 41ms | 100% |
+| 1,734,000 | ~13M | 2S+1C | 4,079 msg/s | 3,186.7s (53.1 min) | 26ms | 40ms | 68ms | 98.95% |
+
+Throughput is stable across all load levels (4,079–4,615 msg/s) — the bottleneck is the SNS publish pipeline, not connection count. Latency holds through 1M messages; p99 rises to 68ms at 13M as the ALB periodically drops idle ChatListener connections during the 53-minute run.
 
 ### Consumer BatchWriter tuning (30,000 sessions per config)
 
